@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>金融管理系统</title>
+    <!-- 使用本地Bootstrap资源 -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            background-color: #f8f9fa;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            overflow-x: hidden;
+        }
+        .navbar {
+            background-color: #007bff;
+        }
+        .navbar-brand, .nav-link {
+            color: white !important;
+        }
+        .card {
+            box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+            border: 1px solid rgba(0, 0, 0, 0.125);
+        }
+        .transaction-item {
+            border-left: 4px solid #007bff;
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: #fff;
+        }
+        .income {
+            border-left-color: #28a745;
+        }
+        .expense {
+            border-left-color: #dc3545;
+        }
+        .stat-card {
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        
+        .stat-card.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+        }
+        
+        .chart-container {
+            height: 300px;
+            position: relative;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        
+        .chart-container.show {
+            opacity: 1;
+        }
+        
+        .tab-content {
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            display: none;
+        }
+        
+        .tab-content:not(.d-none) {
+            display: block;
+            opacity: 1;
+        }
+        
+        .tab-container {
+            position: relative;
+            min-height: 500px;
+        }
+        
+        .transaction-item {
+            transition: all 0.3s ease;
+            opacity: 0;
+            transform: translateX(-20px);
+        }
+        
+        .transaction-item.show {
+            opacity: 1;
+            transform: translateX(0);
+        }
+        
+        .transaction-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn {
+            transition: all 0.2s ease;
+        }
+        
+        .btn:active {
+            transform: scale(0.95);
+        }
+        
+        .table tr {
+            transition: all 0.2s ease;
+        }
+        
+        .table tr:hover {
+            background-color: rgba(0, 123, 255, 0.1);
+            transform: scale(1.01);
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease forwards;
+        }
+        
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .slide-in {
+            animation: slideIn 0.5s ease forwards;
+        }
+        
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+        
+        .btn-loading {
+            position: relative;
+            pointer-events: none;
+        }
+        
+        .btn-loading::after {
+            content: "";
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            top: 50%;
+            left: 50%;
+            margin-top: -8px;
+            margin-left: -8px;
+            border: 2px solid transparent;
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <a class="navbar-brand" href="#"><i class="fas fa-chart-line"></i> Nef金融管理系统</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#" onclick="showTab('dashboard')">仪表板</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" onclick="showTab('transactions')">记账管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" onclick="showTab('employees')">员工管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" onclick="showTab('statistics')">统计分析</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="tab-container">
+            <!-- 仪表板 -->
+            <div id="dashboard" class="tab-content">
+                <h2><i class="fas fa-tachometer-alt"></i> 仪表板</h2>
+                <div class="row mt-4">
+                    <div class="col-md-3 mb-3">
+                        <div class="card stat-card bg-primary text-white h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-money-bill-wave"></i> 总收入</h5>
+                                <h3 id="total-income">¥0.00</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card stat-card bg-danger text-white h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-money-bill-wave"></i> 总支出</h5>
+                                <h3 id="total-expense">¥0.00</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card stat-card bg-success text-white h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-wallet"></i> 净利润</h5>
+                                <h3 id="net-profit">¥0.00</h3>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="card stat-card bg-info text-white h-100">
+                            <div class="card-body">
+                                <h5 class="card-title"><i class="fas fa-users"></i> 员工数量</h5>
+                                <h3 id="employee-count">0</h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-exchange-alt"></i> 最近交易</h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="recent-transactions">
+                                    <p class="text-center text-muted">暂无交易记录</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-chart-bar"></i> 收支趋势</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="chart-container">
+                                    <canvas id="incomeExpenseChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 记账管理 -->
+            <div id="transactions" class="tab-content d-none">
+                <h2><i class="fas fa-book"></i> 记账管理</h2>
+                
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-plus-circle"></i> 添加交易</h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="transaction-form">
+                                    <div class="mb-3">
+                                        <label class="form-label">类型</label>
+                                        <select class="form-select" id="transaction-type" required>
+                                            <option value="income">收入</option>
+                                            <option value="expense">支出</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">金额</label>
+                                        <input type="number" class="form-control" id="transaction-amount" step="0.01" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">类别</label>
+                                        <input type="text" class="form-control" id="transaction-category" placeholder="例如：餐饮、交通、工资等">
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">描述</label>
+                                        <textarea class="form-control" id="transaction-description" rows="2"></textarea>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">日期</label>
+                                        <input type="date" class="form-control" id="transaction-date" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">员工</label>
+                                        <select class="form-select" id="transaction-employee">
+                                            <option value="">无</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary w-100">添加交易</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-list"></i> 交易列表</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>类型</th>
+                                                <th>金额</th>
+                                                <th>类别</th>
+                                                <th>描述</th>
+                                                <th>日期</th>
+                                                <th>员工</th>
+                                                <th>操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="transactions-table-body">
+                                            <tr>
+                                                <td colspan="7" class="text-center">暂无交易记录</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 员工管理 -->
+            <div id="employees" class="tab-content d-none">
+                <h2><i class="fas fa-users"></i> 员工管理</h2>
+                
+                <div class="row mt-4">
+                    <div class="col-md-4">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-user-plus"></i> 添加员工</h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="employee-form">
+                                    <div class="mb-3">
+                                        <label class="form-label">姓名</label>
+                                        <input type="text" class="form-control" id="employee-name" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">职位</label>
+                                        <input type="text" class="form-control" id="employee-position" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">基本工资</label>
+                                        <input type="number" class="form-control" id="employee-salary" step="0.01" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label">奖金</label>
+                                        <input type="number" class="form-control" id="employee-bonus" step="0.01" value="0">
+                                    </div>
+                                    <button type="submit" class="btn btn-primary w-100">添加员工</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-8">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-list"></i> 员工列表</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>姓名</th>
+                                                <th>职位</th>
+                                                <th>基本工资</th>
+                                                <th>奖金</th>
+                                                <th>操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="employees-table-body">
+                                            <tr>
+                                                <td colspan="5" class="text-center">暂无员工记录</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 工资记录 -->
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-file-invoice-dollar"></i> 工资记录</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row mb-3">
+                                    <div class="col-md-3">
+                                        <select class="form-select" id="salary-employee-select">
+                                            <option value="">选择员工</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="month" class="form-control" id="salary-month-input">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="number" class="form-control" id="salary-base" placeholder="基本工资">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="number" class="form-control" id="salary-bonus" placeholder="奖金">
+                                    </div>
+                                </div>
+                                <div class="row mb-3">
+                                    <div class="col-md-3">
+                                        <input type="number" class="form-control" id="salary-deductions" placeholder="扣款">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <input type="text" class="form-control" id="salary-paid-date" placeholder="发放日期">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button class="btn btn-success w-100" onclick="addSalaryRecord()">添加工资记录</button>
+                                    </div>
+                                </div>
+                                
+                                <div class="table-responsive mt-3">
+                                    <table class="table table-striped">
+                                        <thead>
+                                            <tr>
+                                                <th>员工</th>
+                                                <th>月份</th>
+                                                <th>基本工资</th>
+                                                <th>奖金</th>
+                                                <th>扣款</th>
+                                                <th>总计</th>
+                                                <th>发放日期</th>
+                                                <th>操作</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="salary-records-table-body">
+                                            <tr>
+                                                <td colspan="8" class="text-center">暂无工资记录</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 统计分析 -->
+            <div id="statistics" class="tab-content d-none">
+                <h2><i class="fas fa-chart-pie"></i> 统计分析</h2>
+                
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-calendar-alt"></i> 月度统计</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <input type="month" class="form-control" id="month-input" value="">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button class="btn btn-primary" onclick="loadMonthlyStats()"><i class="fas fa-search"></i> 查询</button>
+                                    </div>
+                                </div>
+                                
+                                <div id="monthly-stats-result">
+                                    <p class="text-center text-muted">请输入月份查询统计信息</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row mt-4">
+                    <div class="col-md-12">
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0"><i class="fas fa-user-friends"></i> 员工工资详情</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <select class="form-select" id="employee-stats-select">
+                                            <option value="">选择员工</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button class="btn btn-primary" onclick="loadEmployeeStats()"><i class="fas fa-search"></i> 查询</button>
+                                    </div>
+                                </div>
+                                
+                                <div id="employee-stats-result">
+                                    <p class="text-center text-muted">请选择员工查询工资详情</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS 和依赖 -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // 页面加载时初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 设置默认日期为今天
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('transaction-date').value = today;
+            
+            // 设置默认月份为当前月份
+            const now = new Date();
+            const currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            document.getElementById('month-input').value = currentMonth;
+            
+            // 初始化页面
+            loadDashboard();
+            loadEmployees();
+            loadTransactions();
+            loadSalaryRecords();
+            loadEmployeeOptions();
+            loadSalaryEmployeeOptions();
+            loadEmployeeStatsOptions();
+            
+            // 添加页面加载动画
+            setTimeout(() => {
+                document.querySelectorAll('.stat-card').forEach((card, index) => {
+                    setTimeout(() => {
+                        card.classList.add('show');
+                    }, 100 * index);
+                });
+            }, 300);
+        });
+
+        // 显示指定标签页
+        function showTab(tabName) {
+            // 隐藏所有标签页
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('d-none');
+            });
+            
+            // 显示指定标签页
+            document.getElementById(tabName).classList.remove('d-none');
+            
+            // 更新导航栏激活状态
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active');
+            });
+            event.target.classList.add('active');
+        }
+
+        // 加载仪表板数据
+        function loadDashboard() {
+            // 获取最近交易
+            fetch('/api/transactions')
+                .then(response => response.json())
+                .then(data => {
+                    const recentTransactions = data.slice(0, 5);
+                    const container = document.getElementById('recent-transactions');
+                    
+                    if (recentTransactions.length === 0) {
+                        container.innerHTML = '<p class="text-center text-muted">暂无交易记录</p>';
+                        return;
+                    }
+                    
+                    let html = '';
+                    recentTransactions.forEach(transaction => {
+                        const typeClass = transaction.type === 'income' ? 'income' : 'expense';
+                        const typeText = transaction.type === 'income' ? '收入' : '支出';
+                        const typeColor = transaction.type === 'income' ? 'text-success' : 'text-danger';
+                        
+                        html += `
+                            <div class="transaction-item ${typeClass}">
+                                <div class="d-flex justify-content-between">
+                                    <strong>${transaction.description || '无描述'}</strong>
+                                    <span class="${typeColor}">${transaction.amount.toFixed(2)}</span>
+                                </div>
+                                <small class="text-muted">${transaction.date} | ${transaction.category || '未分类'}</small>
+                            </div>
+                        `;
+                    });
+                    container.innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('获取交易失败:', error);
+                    document.getElementById('recent-transactions').innerHTML = '<p class="text-center text-muted">加载失败</p>';
+                });
+            
+            // 获取统计信息
+            fetch('/api/statistics/monthly/' + new Date().toISOString().slice(0, 7))
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('total-income').textContent = '¥' + data.total_income.toFixed(2);
+                    document.getElementById('total-expense').textContent = '¥' + data.total_expense.toFixed(2);
+                    document.getElementById('net-profit').textContent = '¥' + data.net_profit.toFixed(2);
+                })
+                .catch(error => {
+                    console.error('获取统计信息失败:', error);
+                });
+            
+            // 获取员工数量
+            fetch('/api/employees')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('employee-count').textContent = data.length;
+                })
+                .catch(error => {
+                    console.error('获取员工数量失败:', error);
+                });
+            
+            // 获取收支趋势数据并创建图表
+            loadIncomeExpenseChart();
+            
+            // 添加最近交易项的动画
+            setTimeout(() => {
+                document.querySelectorAll('.transaction-item').forEach((item, index) => {
+                    setTimeout(() => {
+                        item.classList.add('show');
+                    }, 100 * index);
+                });
+            }, 600);
+        }
+        
+        // 加载收支趋势图表数据
+        function loadIncomeExpenseChart() {
+            fetch('/api/statistics/monthly_trend')
+                .then(response => response.json())
+                .then(data => {
+                    // 准备图表数据
+                    const labels = data.map(item => item.month);
+                    const incomeData = data.map(item => item.total_income);
+                    const expenseData = data.map(item => item.total_expense);
+                    
+                    // 获取图表上下文
+                    const ctx = document.getElementById('incomeExpenseChart').getContext('2d');
+                    
+                    // 销毁已存在的图表实例（如果有的话）
+                    if (window.incomeExpenseChartInstance) {
+                        window.incomeExpenseChartInstance.destroy();
+                    }
+                    
+                    // 创建新的图表
+                    window.incomeExpenseChartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: labels,
+                            datasets: [
+                                {
+                                    label: '收入',
+                                    data: incomeData,
+                                    borderColor: '#28a745',
+                                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                                    borderWidth: 2,
+                                    fill: true,
+                                    tension: 0.3
+                                },
+                                {
+                                    label: '支出',
+                                    data: expenseData,
+                                    borderColor: '#dc3545',
+                                    backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                                    borderWidth: 2,
+                                    fill: true,
+                                    tension: 0.3
+                                }
+                            ]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: {
+                                duration: 1000,
+                                easing: 'easeOutQuart'
+                            },
+                            plugins: {
+                                legend: {
+                                    position: 'top',
+                                },
+                                tooltip: {
+                                    mode: 'index',
+                                    intersect: false
+                                }
+                            },
+                            scales: {
+                                y: {
+                                    beginAtZero: true,
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.05)'
+                                    },
+                                    ticks: {
+                                        callback: function(value) {
+                                            return '¥' + value;
+                                        }
+                                    }
+                                },
+                                x: {
+                                    grid: {
+                                        color: 'rgba(0, 0, 0, 0.05)'
+                                    }
+                                }
+                            }
+                        }
+                    });
+                    
+                    // 显示图表容器的动画
+                    setTimeout(() => {
+                        document.querySelector('.chart-container').classList.add('show');
+                    }, 300);
+                })
+                .catch(error => {
+                    console.error('获取收支趋势数据失败:', error);
+                    // 如果获取数据失败，显示错误信息
+                    const chartContainer = document.querySelector('#incomeExpenseChart').parentElement;
+                    chartContainer.innerHTML = '<p class="text-center text-muted">图表数据加载失败</p>';
+                });
+        }
+
+        // 加载交易记录
+        function loadTransactions() {
+            fetch('/api/transactions')
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('transactions-table-body');
+                    
+                    if (data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center">暂无交易记录</td></tr>';
+                        return;
+                    }
+                    
+                    let html = '';
+                    data.forEach(transaction => {
+                        const typeText = transaction.type === 'income' ? '收入' : '支出';
+                        const typeBadge = transaction.type === 'income' ? 'badge-success' : 'badge-danger';
+                        
+                        html += `
+                            <tr>
+                                <td><span class="badge ${typeBadge}"><p style="color: #212529;">${typeText}</p></span></td>
+                                <td>¥${transaction.amount.toFixed(2)}</td>
+                                <td>${transaction.category || '未分类'}</td>
+                                <td>${transaction.description || '无描述'}</td>
+                                <td>${transaction.date}</td>
+                                <td>${transaction.employee_id || '无'}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteTransaction(${transaction.id})"><i class="fas fa-trash"></i></button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                    
+                    // 添加表格行动画
+                    setTimeout(() => {
+                        tbody.querySelectorAll('tr').forEach((row, index) => {
+                            setTimeout(() => {
+                                row.classList.add('fade-in');
+                            }, 50 * index);
+                        });
+                    }, 100);
+                })
+                .catch(error => {
+                    console.error('获取交易失败:', error);
+                    document.getElementById('transactions-table-body').innerHTML = '<tr><td colspan="7" class="text-center">加载失败</td></tr>';
+                });
+        }
+
+        // 添加交易
+        document.getElementById('transaction-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // 添加按钮点击动画
+            const submitBtn = this.querySelector('button[type="submit"]');
+            submitBtn.classList.add('btn-loading');
+            submitBtn.disabled = true;
+            
+            const transaction = {
+                type: document.getElementById('transaction-type').value,
+                amount: parseFloat(document.getElementById('transaction-amount').value),
+                category: document.getElementById('transaction-category').value,
+                description: document.getElementById('transaction-description').value,
+                date: document.getElementById('transaction-date').value,
+                employee_id: document.getElementById('transaction-employee').value || null
+            };
+            
+            fetch('/api/transactions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(transaction)
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('交易添加成功！');
+                loadTransactions();
+                loadDashboard();
+                this.reset();
+                document.getElementById('transaction-date').value = new Date().toISOString().split('T')[0];
+                
+                // 恢复按钮状态
+                submitBtn.classList.remove('btn-loading');
+                submitBtn.disabled = false;
+            })
+            .catch(error => {
+                console.error('添加交易失败:', error);
+                alert('添加交易失败！');
+                
+                // 恢复按钮状态
+                submitBtn.classList.remove('btn-loading');
+                submitBtn.disabled = false;
+            });
+        });
+
+        // 编辑交易
+        function editTransaction(id) {
+            alert('编辑功能待实现');
+        }
+
+        // 删除交易
+        function deleteTransaction(id) {
+            if (!confirm('确定要删除这条交易吗？')) {
+                return;
+            }
+            
+            // 添加删除动画
+            const row = event.target.closest('tr');
+            if (row) {
+                row.style.transform = 'translateX(-100%)';
+                row.style.opacity = '0';
+                row.style.transition = 'all 0.3s ease';
+            }
+            
+            fetch(`/api/transactions/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('交易删除成功！');
+                loadTransactions();
+                loadDashboard();
+            })
+            .catch(error => {
+                console.error('删除交易失败:', error);
+                alert('删除交易失败！');
+                // 恢复行状态
+                if (row) {
+                    row.style.transform = '';
+                    row.style.opacity = '';
+                }
+            });
+        }
+
+        // 加载员工
+        function loadEmployees() {
+            fetch('/api/employees')
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('employees-table-body');
+                    
+                    if (data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="5" class="text-center">暂无员工记录</td></tr>';
+                        return;
+                    }
+                    
+                    let html = '';
+                    data.forEach(employee => {
+                        html += `
+                            <tr>
+                                <td>${employee.name}</td>
+                                <td>${employee.position}</td>
+                                <td>¥${employee.salary.toFixed(2)}</td>
+                                <td>¥${employee.bonus.toFixed(2)}</td>
+                                <td>
+                                    
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteEmployee(${employee.id})"><i class="fas fa-trash"></i></button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                    
+                    // 添加表格行动画
+                    setTimeout(() => {
+                        tbody.querySelectorAll('tr').forEach((row, index) => {
+                            setTimeout(() => {
+                                row.classList.add('fade-in');
+                            }, 50 * index);
+                        });
+                    }, 100);
+                })
+                .catch(error => {
+                    console.error('获取员工失败:', error);
+                    document.getElementById('employees-table-body').innerHTML = '<tr><td colspan="5" class="text-center">加载失败</td></tr>';
+                });
+        }
+
+        // 添加员工
+        document.getElementById('employee-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // 添加按钮点击动画
+            const submitBtn = this.querySelector('button[type="submit"]');
+            submitBtn.classList.add('btn-loading');
+            submitBtn.disabled = true;
+            
+            const employee = {
+                name: document.getElementById('employee-name').value,
+                position: document.getElementById('employee-position').value,
+                salary: parseFloat(document.getElementById('employee-salary').value),
+                bonus: parseFloat(document.getElementById('employee-bonus').value) || 0
+            };
+            
+            fetch('/api/employees', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(employee)
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('员工添加成功！');
+                loadEmployees();
+                loadEmployeeOptions();
+                loadSalaryEmployeeOptions();
+                this.reset();
+                
+                // 恢复按钮状态
+                submitBtn.classList.remove('btn-loading');
+                submitBtn.disabled = false;
+            })
+            .catch(error => {
+                console.error('添加员工失败:', error);
+                alert('添加员工失败！');
+                
+                // 恢复按钮状态
+                submitBtn.classList.remove('btn-loading');
+                submitBtn.disabled = false;
+            });
+        });
+
+        // 编辑员工
+        function editEmployee(id) {
+            alert('编辑功能待实现');
+        }
+
+        // 删除员工
+        function deleteEmployee(id) {
+            if (!confirm('确定要删除这个员工吗？')) {
+                return;
+            }
+            
+            // 添加删除动画
+            const row = event.target.closest('tr');
+            if (row) {
+                row.style.transform = 'translateX(-100%)';
+                row.style.opacity = '0';
+                row.style.transition = 'all 0.3s ease';
+            }
+            
+            fetch(`/api/employees/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('员工删除成功！');
+                loadEmployees();
+                loadEmployeeOptions();
+                loadSalaryEmployeeOptions();
+            })
+            .catch(error => {
+                console.error('删除员工失败:', error);
+                alert('删除员工失败！');
+                // 恢复行状态
+                if (row) {
+                    row.style.transform = '';
+                    row.style.opacity = '';
+                }
+            });
+        }
+
+        // 加载工资记录
+        function loadSalaryRecords() {
+            fetch('/api/salary_records')
+                .then(response => response.json())
+                .then(data => {
+                    const tbody = document.getElementById('salary-records-table-body');
+                    
+                    if (data.length === 0) {
+                        tbody.innerHTML = '<tr><td colspan="8" class="text-center">暂无工资记录</td></tr>';
+                        return;
+                    }
+                    
+                    let html = '';
+                    data.forEach(record => {
+                        html += `
+                            <tr>
+                                <td>${record.employee_name}</td>
+                                <td>${record.month}</td>
+                                <td>¥${record.base_salary.toFixed(2)}</td>
+                                <td>¥${record.bonus.toFixed(2)}</td>
+                                <td>¥${record.deductions.toFixed(2)}</td>
+                                <td>¥${record.total.toFixed(2)}</td>
+                                <td>${record.paid_date || '未发放'}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteSalaryRecord(${record.id})"><i class="fas fa-trash"></i></button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                    
+                    // 添加表格行动画
+                    setTimeout(() => {
+                        tbody.querySelectorAll('tr').forEach((row, index) => {
+                            setTimeout(() => {
+                                row.classList.add('fade-in');
+                            }, 50 * index);
+                        });
+                    }, 100);
+                })
+                .catch(error => {
+                    console.error('获取工资记录失败:', error);
+                    document.getElementById('salary-records-table-body').innerHTML = '<tr><td colspan="8" class="text-center">加载失败</td></tr>';
+                });
+        }
+
+        // 添加工资记录
+        function addSalaryRecord() {
+            const employeeId = document.getElementById('salary-employee-select').value;
+            const month = document.getElementById('salary-month-input').value;
+            const baseSalary = parseFloat(document.getElementById('salary-base').value);
+            const bonus = parseFloat(document.getElementById('salary-bonus').value) || 0;
+            const deductions = parseFloat(document.getElementById('salary-deductions').value) || 0;
+            const paidDate = document.getElementById('salary-paid-date').value;
+            
+            if (!employeeId || !month || isNaN(baseSalary)) {
+                alert('请填写完整信息');
+                return;
+            }
+            
+            const total = baseSalary + bonus - deductions;
+            
+            const salaryRecord = {
+                employee_id: parseInt(employeeId),
+                month: month,
+                base_salary: baseSalary,
+                bonus: bonus,
+                deductions: deductions,
+                total: total,
+                paid_date: paidDate || null
+            };
+            
+            fetch('/api/salary_records', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(salaryRecord)
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('工资记录添加成功！');
+                loadSalaryRecords();
+                document.getElementById('salary-employee-select').value = '';
+                document.getElementById('salary-month-input').value = '';
+                document.getElementById('salary-base').value = '';
+                document.getElementById('salary-bonus').value = '0';
+                document.getElementById('salary-deductions').value = '0';
+                document.getElementById('salary-paid-date').value = '';
+            })
+            .catch(error => {
+                console.error('添加工资记录失败:', error);
+                alert('添加工资记录失败！');
+            });
+        }
+
+        // 删除工资记录
+        function deleteSalaryRecord(id) {
+            if (!confirm('确定要删除这条工资记录吗？')) {
+                return;
+            }
+            
+            // 添加删除动画
+            const row = event.target.closest('tr');
+            if (row) {
+                row.style.transform = 'translateX(-100%)';
+                row.style.opacity = '0';
+                row.style.transition = 'all 0.3s ease';
+            }
+            
+            fetch(`/api/salary_records/${id}`, {
+                method: 'DELETE'
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert('工资记录删除成功！');
+                loadSalaryRecords();
+            })
+            .catch(error => {
+                console.error('删除工资记录失败:', error);
+                alert('删除工资记录失败！');
+                // 恢复行状态
+                if (row) {
+                    row.style.transform = '';
+                    row.style.opacity = '';
+                }
+            });
+        }
+
+        // 加载员工选项
+        function loadEmployeeOptions() {
+            fetch('/api/employees')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('transaction-employee');
+                    select.innerHTML = '<option value="">无</option>';
+                    data.forEach(employee => {
+                        const option = document.createElement('option');
+                        option.value = employee.id;
+                        option.textContent = employee.name;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('加载员工选项失败:', error);
+                });
+        }
+
+        // 加载工资记录员工选项
+        function loadSalaryEmployeeOptions() {
+            fetch('/api/employees')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('salary-employee-select');
+                    select.innerHTML = '<option value="">选择员工</option>';
+                    data.forEach(employee => {
+                        const option = document.createElement('option');
+                        option.value = employee.id;
+                        option.textContent = employee.name;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('加载员工选项失败:', error);
+                });
+        }   
+
+        // 加载员工统计选项
+        function loadEmployeeStatsOptions() {
+            fetch('/api/employees')
+                .then(response => response.json())
+                .then(data => {
+                    const select = document.getElementById('employee-stats-select');
+                    select.innerHTML = '<option value="">选择员工</option>';
+                    data.forEach(employee => {
+                        const option = document.createElement('option');
+                        option.value = employee.id;
+                        option.textContent = employee.name;
+                        select.appendChild(option);
+                    });
+                })
+                .catch(error => {
+                    console.error('加载员工选项失败:', error);
+                });
+        }
+
+        // 加载员工统计信息
+        function loadEmployeeStats() {
+            const employeeId = document.getElementById('employee-stats-select').value;
+            if (!employeeId) {
+                alert('请选择员工');
+                return;
+            }
+            
+            fetch(`/api/statistics/employee/${employeeId}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.error) {
+                        document.getElementById('employee-stats-result').innerHTML = `<p class="text-center text-danger">${data.error}</p>`;
+                        return;
+                    }
+                    
+                    const employee = data.employee;
+                    const records = data.salary_records;
+                    
+                    let html = `
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h5>${employee.name} - ${employee.position}</h5>
+                                <p><strong>基本工资：</strong>¥${employee.salary.toFixed(2)}</p>
+                                <p><strong>奖金：</strong>¥${employee.bonus.toFixed(2)}</p>
+                            </div>
+                        </div>
+                        <h6 class="mt-3">工资记录</h6>
+                    `;
+                    
+                    if (records.length === 0) {
+                        html += '<p class="text-muted">暂无工资记录</p>';
+                    } else {
+                        html += `
+                            <div class="table-responsive">
+                                <table class="table table-bordered">
+                                    <thead>
+                                        <tr>
+                                            <th>月份</th>
+                                            <th>基本工资</th>
+                                            <th>奖金</th>
+                                            <th>扣款</th>
+                                            <th>总计</th>
+                                            <th>发放日期</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                        `;
+                        
+                        records.forEach(record => {
+                            html += `
+                                <tr>
+                                    <td>${record.month}</td>
+                                    <td>¥${record.base_salary.toFixed(2)}</td>
+                                    <td>¥${record.bonus.toFixed(2)}</td>
+                                    <td>¥${record.deductions.toFixed(2)}</td>
+                                    <td>¥${record.total.toFixed(2)}</td>
+                                    <td>${record.paid_date || '未发放'}</td>
+                                </tr>
+                            `;
+                        });
+                        
+                        html += `
+                                    </tbody>
+                                </table>
+                            </div>
+                        `;
+                    }
+                    
+                    document.getElementById('employee-stats-result').innerHTML = html;
+                })
+                .catch(error => {
+                    console.error('加载员工统计失败:', error);
+                    document.getElementById('employee-stats-result').innerHTML = '<p class="text-center text-danger">加载失败</p>';
+                });
+        }
+
+        // 加载月度统计
+        function loadMonthlyStats() {
+            const month = document.getElementById('month-input').value;
+            if (!month) {
+                alert('请选择月份');
+                return;
+            }
+            
+            fetch(`/api/statistics/monthly/${month}`)
+                .then(response => response.json())
+                .then(data => {
+                    const resultDiv = document.getElementById('monthly-stats-result');
+                    
+                    let html = `
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="card-title">总收入</h5>
+                                        <h3 class="text-success">¥${data.total_income.toFixed(2)}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="card-title">总支出</h5>
+                                        <h3 class="text-danger">¥${data.total_expense.toFixed(2)}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card">
+                                    <div class="card-body text-center">
+                                        <h5 class="card-title">净利润</h5>
+                                        <h3 class="text-primary">¥${data.net_profit.toFixed(2)}</h3>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row mt-3">
+                            <div class="col-md-6">
+                                <h5>按类别统计</h5>
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>类别</th>
+                                            <th>收入</th>
+                                            <th>支出</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                    `;
+                    
+                    Object.keys(data.category_stats).forEach(category => {
+                        const stats = data.category_stats[category];
+                        html += `
+                            <tr>
+                                <td>${category}</td>
+                                <td class="text-success">¥${stats.income.toFixed(2)}</td>
+                                <td class="text-danger">¥${stats.expense.toFixed(2)}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="col-md-6">
+                                <h5>对比上月</h5>
+                    `;
+                    
+                    fetch(`/api/statistics/monthly/${month}/previous`)
+                        .then(response => response.json())
+                        .then(prevData => {
+                            const incomeChange = data.total_income - prevData.total_income;
+                            const expenseChange = data.total_expense - prevData.total_expense;
+                            const profitChange = data.net_profit - prevData.net_profit;
+                            
+                            html += `
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <p><strong>上月收入：</strong>¥${prevData.total_income.toFixed(2)}</p>
+                                        <p><strong>本月收入：</strong>¥${data.total_income.toFixed(2)}</p>
+                                        <p><strong>变化：</strong>
+                                            <span class="${incomeChange >= 0 ? 'text-success' : 'text-danger'}">
+                                                ${incomeChange >= 0 ? '+' : ''}${incomeChange.toFixed(2)}
+                                            </span>
+                                        </p>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <p><strong>上月支出：</strong>¥${prevData.total_expense.toFixed(2)}</p>
+                                        <p><strong>本月支出：</strong>¥${data.total_expense.toFixed(2)}</p>
+                                        <p><strong>变化：</strong>
+                                            <span class="${expenseChange >= 0 ? 'text-danger' : 'text-success'}">
+                                                ${expenseChange >= 0 ? '+' : ''}${expenseChange.toFixed(2)}
+                                            </span>
+                                        </p>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <p><strong>净利润变化：</strong>
+                                            <span class="${profitChange >= 0 ? 'text-success' : 'text-danger'}">
+                                                ${profitChange >= 0 ? '+' : ''}${profitChange.toFixed(2)}
+                                            </span>
+                                        </p>
+                                    </div>
+                                </div>
+                            `;
+                            
+                            resultDiv.innerHTML = html;
+                        })
+                        .catch(error => {
+                            console.error('获取上月统计失败:', error);
+                            resultDiv.innerHTML = html + '<p class="text-muted">无法获取上月数据</p>';
+                        });
+                })
+                .catch(error => {
+                    console.error('加载月度统计失败:', error);
+                    document.getElementById('monthly-stats-result').innerHTML = '<p class="text-center text-danger">加载失败</p>';
+                });
+        }
+    </script>
+</body>
+</html>
